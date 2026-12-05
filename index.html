@@ -92,6 +92,8 @@ audio{width:100%}
 .submit h2{font-family:var(--display);font-weight:400;font-size:1.5rem;margin:0}
 .progress{font-family:var(--mono);font-size:.9rem;color:var(--muted)}
 .linkbox{font-family:var(--mono);font-size:.85rem;background:var(--soft);border-radius:10px;padding:10px 14px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.metrics{font-size:.85rem;color:var(--muted);margin:0}.warnc{color:var(--rec)}
+.tip{margin:4px 0 2px;padding-left:20px}.tip li{margin:2px 0}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);background:var(--ink);color:var(--bg);
   padding:10px 16px;border-radius:10px;font-size:.9rem;max-width:calc(100% - 32px);z-index:5}
 </style>
@@ -100,11 +102,12 @@ audio{width:100%}
 <div class="wrap">
   <header>
     <h1 class="brand">클레오픽<small>CleoPIc</small></h1>
-    <p class="sub" id="subText">롤플레이 녹음 숙제. 하루에 한 세트(3문항)씩 녹음해서 제출하세요.</p>
+    <p class="sub" id="subText">오픽 말하기 숙제. 평일 하루 한 세트씩 녹음해서 제출하세요.</p>
   </header>
 
   <div class="warnbar" id="configWarn" hidden>선생님 설정이 아직 안 됐어요. index.html의 API_URL에 웹 앱 주소를 넣어주세요.</div>
 
+  <nav class="days" id="weeks"></nav>
   <nav class="days" id="days"></nav>
 
   <div class="name">
@@ -119,11 +122,12 @@ audio{width:100%}
   <section class="submit">
     <h2>숙제 제출</h2>
     <div class="progress" id="progress"></div>
-    <div class="row"><button class="btn primary" id="submitBtn">제출하고 링크 받기</button></div>
+    <div class="row"><button class="btn primary" id="submitBtn">제출하고 레벨·피드백 받기</button></div>
     <div id="linkArea" hidden>
       <div class="linkbox" id="linkBox"></div>
       <div class="row" style="margin-top:8px"><button class="btn primary" id="copyLinkBtn">링크 복사</button></div>
       <p class="hint" style="margin-top:8px">복사한 링크를 카카오톡으로 선생님께 보내면 제출 끝!</p>
+      <div class="row" style="margin-top:8px"><button class="btn" id="commentBtn">선생님 코멘트 확인</button></div>
     </div>
   </section>
 </div>
@@ -133,41 +137,117 @@ audio{width:100%}
 /* ===== 선생님 설정 ===== */
 const API_URL = "https://script.google.com/macros/s/AKfycbwKznD-iw20x4tDb2LKAv-cgoJEvTWt1bGat-k70oQodISMQLXJveL4Gcpe_FLt7w4j/exec";   // 예: https://script.google.com/macros/s/AKfy.../exec
 
-/* 요일별 세트: 하루에 한 세트(11·12·13번)를 녹음해서 제출해요.
-   주제를 바꾸려면 title과 qs 안의 영어 질문만 바꾸면 돼요. (질문 안에 큰따옴표 " 는 쓰지 마세요) */
-const DAYS = [
-  {day:"월", title:"호텔 예약", qs:[
-    "You are planning a trip and want to book a hotel. Call the hotel and ask three or four questions about the room, location, and services.",
-    "The hotel tells you that your reservation cannot be found when you arrive. Talk to the front desk, explain the situation, and work out a solution.",
-    "Tell me about a time when something went wrong during a trip. What was the problem, and what did you do?"
+/* 4주 커리큘럼: 평일 하루 한 세트. 질문을 바꾸려면 [유형, "영어 질문"]의 영어 질문만 바꾸면 돼요.
+   유형 이름(묘사·루틴·비교·경험·질문하기·문제해결·관련경험·자기소개·이슈)은 AI 채점 기준을 고르는 데 쓰이니 그대로 두세요. */
+const WEEKS = [
+  {title:"1주차 · 묘사와 루틴", days:[
+    {day:"월", title:"집", qs:[
+      ["묘사", "Tell me about the home you live in. What does it look like, and what is your favorite room? Describe it in as much detail as possible."],
+      ["루틴", "What do you usually do at home on weekdays and on weekends? Walk me through a typical day at home."]]},
+    {day:"화", title:"음악 감상", qs:[
+      ["묘사", "What kind of music do you like, and who is your favorite singer or band? Tell me why you like them."],
+      ["루틴", "When and how do you usually listen to music during the day? Tell me about your music routine."]]},
+    {day:"수", title:"공원", qs:[
+      ["묘사", "Tell me about a park you often go to. Where is it, and what does it look like?"],
+      ["루틴", "What do you normally do when you go to the park? Tell me everything from when you arrive until you leave."]]},
+    {day:"목", title:"영화 보기", qs:[
+      ["묘사", "Describe the movie theater you usually go to. What does it look like inside?"],
+      ["루틴", "What do you usually do before and after watching a movie? Describe your routine."]]},
+    {day:"금", title:"걷기·조깅", qs:[
+      ["묘사", "Where do you usually go walking or jogging? Describe the place in detail."],
+      ["루틴", "How often and when do you go walking or jogging? Tell me about your routine from start to finish."]]}
   ]},
-  {day:"화", title:"헬스장 등록", qs:[
-    "You want to sign up for a new gym. Call the gym and ask three or four questions about its membership, facilities, and operating hours.",
-    "You just found out that the gym is closed during the hours you usually work out. Call the gym, explain the problem, and suggest a solution.",
-    "Have you ever had a problem with a gym, sports club, or class? What happened, and how did you deal with it?"
+  {title:"2주차 · 비교와 경험", days:[
+    {day:"월", title:"집", qs:[
+      ["비교", "Compare the home you lived in when you were a child with the home you live in now. What has changed?"],
+      ["경험", "Tell me about a problem you had at home, such as something breaking. What happened and how did you solve it?"]]},
+    {day:"화", title:"여행", qs:[
+      ["비교", "How have the ways people travel changed compared to the past? Compare traveling then and now."],
+      ["경험", "Tell me about an unexpected problem you had while traveling. How did you deal with it?"]]},
+    {day:"수", title:"재활용", qs:[
+      ["비교", "How has recycling in your country changed compared to when you were young?"],
+      ["경험", "Tell me about a time you had trouble with recycling or throwing away trash. What happened?"]]},
+    {day:"목", title:"인터넷·기술", qs:[
+      ["비교", "Compare the technology people used 10 years ago with the technology people use today."],
+      ["경험", "Tell me about a time you had a problem with your phone or the internet. How did you fix it?"]]},
+    {day:"금", title:"쇼핑", qs:[
+      ["비교", "Compare shopping online with shopping in stores. How have your shopping habits changed?"],
+      ["경험", "Tell me about a memorable shopping experience. What did you buy and why do you remember it?"]]}
   ]},
-  {day:"수", title:"공연 티켓", qs:[
-    "Your friend is going to a concert. Call your friend and ask three or four questions about the concert, such as the date, venue, and ticket price.",
-    "You can no longer attend because something unexpected came up. Call your friend, explain the situation, and suggest what to do with your ticket.",
-    "Tell me about a time when you had to cancel or change plans for an event. What happened?"
+  {title:"3주차 · 롤플레이", days:[
+    {day:"월", title:"호텔 예약", qs:[
+      ["질문하기", "You are planning a trip and want to stay at a hotel. Call the hotel and ask three or four questions about the room and the services."],
+      ["문제해결", "You arrive at the hotel, but they say your reservation is not in the system. Explain the situation to the front desk and offer two or three alternatives."]]},
+    {day:"화", title:"영화·공연 티켓", qs:[
+      ["질문하기", "You want to see a movie with a friend this weekend. Call your friend and ask three or four questions to make plans."],
+      ["문제해결", "You bought two tickets, but you just realized the date is wrong. Call the theater, explain the problem, and offer two or three alternatives."]]},
+    {day:"수", title:"쇼핑·환불", qs:[
+      ["질문하기", "You want to buy a new phone. Visit a store and ask the clerk three or four questions about the phone you want."],
+      ["문제해결", "The phone you bought stopped working after two days. Call the store, explain the problem, and suggest two or three solutions."]]},
+    {day:"목", title:"친구 약속", qs:[
+      ["질문하기", "A friend invited you to a party. Call your friend and ask three or four questions about the party."],
+      ["문제해결", "Something came up and you cannot go to the party. Call your friend, explain, and suggest two or three other options."]]},
+    {day:"금", title:"관련경험", qs:[
+      ["관련경험", "Have you ever had a problem with a reservation or a ticket? Tell me what happened and how it was resolved."],
+      ["관련경험", "Tell me about a time you had to cancel or change plans with someone. What happened?"]]}
   ]},
-  {day:"목", title:"스마트폰 구매", qs:[
-    "You want to buy a new smartphone. Call an electronics store and ask three or four questions about the models, prices, and available features.",
-    "After buying the phone, you discover that it has a problem. Call the store, explain the issue, and ask them to help you resolve it.",
-    "Have you ever bought something that didn't work properly? Describe what happened and how you handled it."
-  ]},
-  {day:"금", title:"친구에게 물건 빌리기", qs:[
-    "You want to borrow a camera from your friend for a weekend trip. Call your friend and ask three or four questions about the camera and when you can pick it up.",
-    "You accidentally damage the camera. Call your friend, explain what happened, and suggest how you will make it right.",
-    "Have you ever borrowed or lent something that got lost or damaged? Tell me what happened."
+  {title:"4주차 · 모의고사", days:[
+    {day:"월", title:"모의고사 A", mock:"A", qs:[
+      ["자기소개", "Let's start the interview. Tell me a little about yourself."],
+      ["묘사", "Tell me about your favorite place to listen to music."],
+      ["루틴", "When and where do you usually listen to music during a typical week? Describe your routine."],
+      ["경험", "Tell me about a concert or live performance you remember well."],
+      ["묘사", "Describe a country or city you have visited."],
+      ["루틴", "What do you usually do to prepare for a trip?"],
+      ["경험", "Tell me about something special you saw or did on a trip."],
+      ["묘사", "Describe the weather in your country in each season."],
+      ["비교", "How has the weather changed compared to when you were young?"],
+      ["경험", "Tell me about a day when the weather affected your plans."],
+      ["질문하기", "You want to join a gym. Call and ask three or four questions about it."],
+      ["문제해결", "You signed up for the gym, but you got hurt and cannot go for a month. Call and offer two or three alternatives."],
+      ["관련경험", "Tell me about a time you had to change your exercise plans."],
+      ["비교", "How have people's exercise habits changed in the last ten years?"],
+      ["이슈", "Many people worry about health problems caused by modern lifestyles. What is one such issue, and what should people do about it?"]]},
+    {day:"화", title:"A 약점 복습", review:"A"},
+    {day:"수", title:"A 약점 복습", review:"A"},
+    {day:"목", title:"모의고사 B", mock:"B", qs:[
+      ["자기소개", "Let's start the interview. Tell me a little about yourself."],
+      ["묘사", "Describe your favorite room in your home."],
+      ["루틴", "What do you usually do to keep your home clean? Describe your routine."],
+      ["경험", "Tell me about a time you invited guests to your home."],
+      ["묘사", "Describe a park in your area and what people do there."],
+      ["루틴", "What do you usually do when you take a walk?"],
+      ["경험", "Tell me about something memorable that happened during a walk."],
+      ["묘사", "Describe a restaurant you often go to."],
+      ["비교", "How have restaurants changed compared to the past?"],
+      ["경험", "Tell me about a memorable meal you had at a restaurant."],
+      ["질문하기", "You want to rent a car for a trip. Call the rental company and ask three or four questions."],
+      ["문제해결", "The car you rented has a flat tire. Call the company, explain, and offer two or three alternatives."],
+      ["관련경험", "Tell me about a problem you had while using transportation."],
+      ["비교", "How has the way people use smartphones changed over the years?"],
+      ["이슈", "Some people say smartphones make relationships weaker. What do you think, and why?"]]},
+    {day:"금", title:"B 약점 복습", review:"B"}
   ]}
 ];
-const ROLE_TYPES = [{no:11, type:"질문하기"}, {no:12, type:"문제해결"}, {no:13, type:"관련경험"}];
-const START_DATE = "2026-11-21";  // 숙제 시작일 (이날부터 사용 가능)
-const VALID_DAYS = 10;            // 시작일 포함 며칠 동안 열리는지
-const MAX_REPLAYS = 2;       // 첫 듣기 이후 다시 듣기 횟수
+
+/* Cleo's Tip: 유형별 답변 구성 (채점 기준 문서와 같은 내용) */
+const TIPS = {
+  "자기소개": ["인사와 이름 — Hi, my name is ___. Thank you for asking.", "나를 한 마디로 — I'm a ___ who loves ___.", "요즘 일상이나 취미 하나 + 이유 — These days, I'm really into ___ because ___.", "마무리 — That's a little bit about me."],
+  "묘사": ["어디/무엇인지 한 문장 — Let me tell you about ___.", "위치 — It's located ___. / It's about 10 minutes from my place.", "특징 2가지 — The first thing you notice is ___. Another thing is ___.", "나는 거기서 뭐 하는지 — When I'm there, I usually ___.", "내 느낌 — That's why it's my favorite place. I feel so ___ there."],
+  "루틴": ["무엇을 하는지 — I usually ___ on ___.", "왜 하는지 — I do this because ___.", "얼마나 자주, 어떤 순서로 — I do it about ___ times a week. First, ___. After that, ___.", "왜 그 방식인지 — The reason I do it this way is ___.", "내 감정 — It really helps me ___. I feel ___ afterwards."],
+  "경험": ["언제·어디·누구와 — It happened about ___ years ago, when I was ___.", "무슨 일이 있었는지 (배경 → 사건) — I was ___ when suddenly ___.", "어떻게 했는지 — So I decided to ___.", "결과 — In the end, ___.", "느낀 점·배운 점 — I'll never forget it because ___.", "처음부터 끝까지 과거시제! 말하다 현재시제로 돌아가면 레벨이 내려가요."],
+  "비교": ["한 문장 결론 — ___ has changed a lot over the years.", "예전에는 (과거시제) — When I was young, people used to ___.", "요즘은 (현재시제) — These days, most people ___.", "바뀐 이유 — I think this is because ___.", "내 생각 — Personally, I think it's a good/bad change because ___."],
+  "질문하기": ["인사와 상황 설명 — Hi, I'm calling because I'm interested in ___.", "서로 다른 질문 3~4개 (가격·시간·장소·방법) — How much ___? / What time ___? / Is it possible to ___? / Do I need to ___?", "마무리 — Thank you so much. I'll see you then."],
+  "문제해결": ["누구에게 연락했는지 — Hi, this is ___. I'm calling about ___.", "문제 설명 — I'm afraid there's a problem. ___.", "대안 2~3개 — Could you ___? If that's not possible, would it be okay to ___? Or maybe ___.", "정중한 마무리 — Please let me know what works best. Thank you for understanding."],
+  "관련경험": ["비슷한 일이 있었다고 열기 — Actually, something similar happened to me ___.", "언제·어디 → 무슨 문제 → 어떻게 해결 → 결과와 배운 점", "처음부터 끝까지 과거시제로 말하세요."],
+  "이슈": ["이슈 정리 — These days, many people are talking about ___.", "내 의견 — In my opinion, ___.", "이유 2개 — First, ___. Second, ___.", "예시나 내 경험 — For example, ___.", "결론 — So I believe ___."]
+};
+const START_DATE = "2026-12-07";  // 1주차 월요일 (이날부터 사용 가능)
+const VALID_DAYS = 28;            // 시작일 포함 며칠 동안 열리는지 (4주)
+const MAX_REPLAYS = 1;       // 첫 듣기 이후 다시 듣기 횟수 → 질문은 총 2번 들을 수 있음
 const MAX_SECONDS = 180;     // 녹음 최대 3분
 const TARGET_RATE = 16000;   // 저장 음질 (16kHz 모노 WAV)
+const MIN_SECONDS = 30;      // 이보다 짧으면 최대 IM1 (서버와 같은 값)
 /* ====================== */
 
 const openAt = new Date(START_DATE + "T00:00:00+09:00");
@@ -180,15 +260,44 @@ const notYet = Date.now() < openAt.getTime();
 const configured = /^https:\/\/script\.google\.com\//.test(API_URL);
 const newSid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()) + Date.now()).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
 
-// 요일마다 따로: 제출ID, 문항 상태, 제출 링크
+// 세트(주차 × 요일)마다 따로: 제출ID, 문항 상태, 제출 링크
 // phase: idle | recording | uploading | ready | error
-const dayData = DAYS.map(D => ({
-  sid: newSid(), link: "",
-  questions: D.qs.map((text, i) => ({no:ROLE_TYPES[i].no, type:ROLE_TYPES[i].type, label:D.day + " · " + D.title + " · " + ROLE_TYPES[i].no + "번 " + ROLE_TYPES[i].type, text})),
-  state: D.qs.map(() => ({plays:0, scriptShown:false, phase:"idle", wav:null, url:null, transcript:"", evalr:null, warn:"", seconds:0, done:false}))
-}));
-const todayIdx = (() => { const w = new Date(Date.now() + 9 * 3600000).getUTCDay(); return w >= 1 && w <= 5 ? w - 1 : 0; })();
-let dayIdx = Math.min(DAYS.length - 1, Math.max(0, (parseInt(new URLSearchParams(location.search).get("day"), 10) || todayIdx + 1) - 1));
+const LEVEL_ORDER = ["IM1","IM2","IM3","IH","AL"];
+const SETS = [];
+WEEKS.forEach((W, w) => W.days.forEach((D, d) => SETS.push(Object.assign({week:w, dayNo:d}, D))));
+function mockResults(id){ try { return JSON.parse(localStorage.getItem("cleopic_mock_" + id) || "{}"); } catch(_){ return {}; } }
+// 복습 날: 그 모의고사에서 레벨이 가장 낮게 나온 2문항 (결과가 없으면 가장 어려운 13·15번)
+function reviewQs(id){
+  const M = SETS.find(x => x.mock === id), r = mockResults(id);
+  let idx = Object.keys(r).map(Number).filter(n => n >= 1 && n <= M.qs.length)
+    .sort((a, b) => LEVEL_ORDER.indexOf(r[a]) - LEVEL_ORDER.indexOf(r[b]) || a - b).slice(0, 2);
+  const fallback = idx.length < 2;
+  if (fallback) idx = [13, 15];
+  return {fallback, qs: idx.map(n => ({no:n, type:M.qs[n - 1][0], text:M.qs[n - 1][1]}))};
+}
+function buildSet(S){
+  let qs, note = "";
+  if (S.review){
+    const r = reviewQs(S.review);
+    qs = r.qs;
+    note = r.fallback ? `모의고사 ${S.review} 결과가 아직 없어서 가장 어려운 13·15번을 복습해요.` : `모의고사 ${S.review}에서 레벨이 가장 낮게 나온 2문항이에요.`;
+  } else {
+    qs = S.qs.map((x, i) => ({no: S.mock ? i + 1 : i + 1, type:x[0], text:x[1]}));
+  }
+  return {
+    sid: newSid(), link: "", note,
+    questions: qs.map(q => ({no:q.no, type:q.type, label:(S.week + 1) + "주 " + S.day + " · " + S.title + " · Q" + q.no + " " + q.type, text:q.text})),
+    state: qs.map(() => ({plays:0, scriptShown:false, tipShown:false, phase:"idle", wav:null, url:null, transcript:"", metrics:null, evalr:null, comment:"", warn:"", seconds:0, done:false}))
+  };
+}
+const dayData = SETS.map(buildSet);
+const todayIdx = (() => {
+  const now = Date.now(), w = new Date(now + 9 * 3600000).getUTCDay();
+  const week = Math.min(WEEKS.length - 1, Math.max(0, Math.floor((now - openAt.getTime()) / (7 * 86400000))));
+  return week * 5 + (w >= 1 && w <= 5 ? w - 1 : 0);
+})();
+const qp = new URLSearchParams(location.search);
+let dayIdx = qp.get("week") ? Math.min(SETS.length - 1, Math.max(0, ((parseInt(qp.get("week"), 10) || 1) - 1) * 5 + ((parseInt(qp.get("day"), 10) || 1) - 1))) : todayIdx;
 let sid = dayData[dayIdx].sid, state = dayData[dayIdx].state, QUESTIONS = dayData[dayIdx].questions;
 let cur = 0, speaking = false, recIndex = -1, submitted = false;
 let stream = null, recorder = null, chunks = [], tick = null, startAt = 0, micLost = false;
@@ -262,7 +371,7 @@ async function startRec(){
 
   const s = state[cur];
   if (s.url) URL.revokeObjectURL(s.url);
-  Object.assign(s, {phase:"recording", wav:null, url:null, transcript:"", evalr:null, warn:"", seconds:0, done:false});
+  Object.assign(s, {phase:"recording", wav:null, url:null, transcript:"", metrics:null, evalr:null, warn:"", seconds:0, done:false});
   recIndex = cur;
   $("studentName").readOnly = true;                    // 같은 학생 폴더로 저장되도록 이름 고정
   recorder.start(1000);
@@ -300,7 +409,7 @@ async function onNativeFile(){
   if (Number(nativeInput.dataset.day) !== dayIdx){ toast("요일이 바뀌어서 취소됐어요. 다시 녹음해 주세요."); return; }
   const i = Number(nativeInput.dataset.q), s = state[i];
   if (s.url) URL.revokeObjectURL(s.url);
-  Object.assign(s, {phase:"uploading", wav:null, url:null, transcript:"", evalr:null, warn:"", seconds:0, done:false});
+  Object.assign(s, {phase:"uploading", wav:null, url:null, transcript:"", metrics:null, evalr:null, warn:"", seconds:0, done:false});
   recIndex = i; $("studentName").readOnly = true; render();
   let samples;
   try { samples = await decodeTo16k(f); }
@@ -423,7 +532,8 @@ async function upload(i){
       data: await blobToBase64(s.wav)
     });
     s.transcript = j.transcript || "";
-    s.evalr = j.evaluation || null;
+    s.metrics = j.metrics || null;
+    s.evalr = null;
     s.warn = j.warn || "";
     s.phase = "ready";
   } catch(e){
@@ -441,30 +551,51 @@ function confirmAnswer(){
   const next = state.findIndex(x => !x.done);
   if (next !== -1) cur = next;
   render();
-  toast(next === -1 ? DAYS[dayIdx].day + "요일 3문항 완료! 아래에서 제출하세요." : "담았어요. Q" + QUESTIONS[next].no + "로 넘어갑니다.");
+  toast(next === -1 ? "모든 문항 완료! 아래에서 제출하면 레벨과 피드백이 나와요." : "담았어요. Q" + QUESTIONS[next].no + "로 넘어갑니다.");
 }
 
 /* ---------- 화면 ---------- */
 function fmt(sec){ return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"); }
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
+function metricsLine(m){
+  if (!m) return "";
+  const short = m.seconds > 0 && m.seconds < MIN_SECONDS;
+  return `<p class="metrics">⏱ ${fmt(m.seconds)}${short ? ` <b class="warnc">(${MIN_SECONDS}초 미만 → 최대 IM1)</b>` : ""} · 단어 ${m.words}개 · 3초 이상 침묵 ${m.pauses}번 · um/uh ${m.fillers}번</p>`;
+}
+function tipBox(type){
+  const t = TIPS[type] || [];
+  return `<div class="eval"><div class="evlabel">Cleo's Tip <span>${esc(type)} 답변 구성</span></div><ol class="tip">${t.map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>`;
+}
 function evalBox(e){
   if (!e) return "";
-  const li = a => (a || []).map(x => `<li>${esc(x)}</li>`).join("");
-  let h = `<div class="eval"><div class="evlabel">Cleo's TIP <span>AI 평가 · 참고용</span></div>`;
+  let h = `<div class="eval"><div class="evlabel">Cleo's Feedback <span>AI 예상 레벨 · 참고용</span></div>`;
   h += `<p class="evtop">${e.level ? `<span class="lv">${esc(e.level)}</span>` : ""}${esc(e.summary || "")}</p>`;
-  if (e.good && e.good.length) h += `<p class="evh">① 잘한 점</p><ul>${li(e.good)}</ul>`;
-  if (e.fix && e.fix.length) h += `<p class="evh">② 보완할 점</p><ul>${li(e.fix)}</ul>`;
-  if (e.pron && e.pron.length) h += `<p class="evh">③ 발음 주의</p><ul>${e.pron.map(p => `<li><b lang="en">${esc(p.word || "")}</b> ${esc(p.tip || "")}</li>`).join("")}</ul>`;
-  const fx = e.corrections || e.better || [];
-  if (fx.length) h += `<p class="evh">④ 틀린 문장 고치기</p>` + fx.map(b =>
+  if (e.pron && e.pron.length) h += `<p class="evh">① 발음</p><ul>${e.pron.map(p => `<li><b lang="en">${esc(p.word || "")}</b> ${esc(p.tip || "")}</li>`).join("")}</ul>`;
+  if (e.structure && e.structure.length) h += `<p class="evh">② 구성</p><ul>${e.structure.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  if (e.grammar && e.grammar.length) h += `<p class="evh">③ 문법</p>` + e.grammar.map(b =>
     `<p class="bt">${b.from ? `<s lang="en">${esc(b.from)}</s><br>` : ""}<span lang="en">→ ${esc(b.to)}</span>${b.why ? `<br><small>${esc(b.why)}</small>` : ""}</p>`).join("");
   return h + `</div>`;
 }
 
+function renderWeeks(){
+  const nav = $("weeks"); nav.innerHTML = "";
+  WEEKS.forEach((W, w) => {
+    const b = document.createElement("button");
+    b.className = "day"; b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", SETS[dayIdx].week === w);
+    b.disabled = busy() && SETS[dayIdx].week !== w;
+    b.innerHTML = `<b>${w + 1}주</b><span>${esc(W.title.split("·")[1] || "").trim()}</span>`;
+    b.onclick = () => selectDay(w * 5 + Math.min(SETS[dayIdx].dayNo, WEEKS[w].days.length - 1));
+    nav.appendChild(b);
+  });
+}
+
 function renderDays(){
   const nav = $("days"); nav.innerHTML = "";
-  DAYS.forEach((D, i) => {
+  const wk = SETS[dayIdx].week;
+  SETS.forEach((D, i) => {
+    if (D.week !== wk) return;
     const b = document.createElement("button");
     const sent = !!dayData[i].link;
     b.className = "day" + (sent ? " sent" : "");
@@ -480,6 +611,7 @@ function selectDay(i){
   if (i === dayIdx || busy()) return;
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   speaking = false;
+  if (SETS[i].review && !dayData[i].link && !dayData[i].state.some(x => x.wav)) dayData[i] = buildSet(SETS[i]);   // 최신 모의고사 결과로 복습 문항 다시 고르기
   dayIdx = i; sid = dayData[i].sid; state = dayData[i].state; QUESTIONS = dayData[i].questions;
   cur = Math.max(0, state.findIndex(x => !x.done)); 
   const btn = $("submitBtn"); delete btn.dataset.sure;
@@ -488,12 +620,13 @@ function selectDay(i){
 
 function renderTabs(){
   const nav = $("tabs"); nav.innerHTML = "";
+  nav.style.setProperty("--cols", Math.min(5, QUESTIONS.length));
   QUESTIONS.forEach((q, i) => {
     const b = document.createElement("button");
     b.className = "tab" + (state[i].done ? " done" : "");
     b.setAttribute("role", "tab"); b.setAttribute("aria-selected", i === cur);
     b.disabled = busy();
-    b.innerHTML = `<b>Q${q.no}</b><span>${state[i].done ? "완료" : q.type}</span>`;
+    b.innerHTML = `<b>Q${q.no}</b><span>${state[i].evalr ? esc(state[i].evalr.level) : state[i].done ? "완료" : esc(q.type)}</span>`;
     b.onclick = () => { if (!busy()){ if ("speechSynthesis" in window) speechSynthesis.cancel(); speaking = false; cur = i; render(); } };
     nav.appendChild(b);
   });
@@ -517,21 +650,24 @@ function renderCard(){
   }
 
   let tBox;
-  if (s.phase === "uploading") tBox = `<div class="transcript wait">스크립트와 Cleo's TIP을 만들고 있어요… (10~40초)</div>`;
+  if (s.phase === "uploading") tBox = `<div class="transcript wait">답변을 저장하고 스크립트를 만들고 있어요… (10~30초)</div>`;
   else if (s.transcript) tBox = `<div class="transcript" lang="en">${esc(s.transcript)}</div>`;
   else tBox = `<div class="transcript wait">녹음을 끝내면 답변이 영어 스크립트로 여기에 나타나요.</div>`;
 
   const showReview = s.wav && (s.phase === "ready" || s.phase === "error" || s.phase === "uploading");
 
   card.innerHTML = `
-    <p class="daytitle">${DAYS[dayIdx].day}요일 · ${esc(DAYS[dayIdx].title)}</p>
-    <div class="qhead"><span class="chip">${q.no}번 ${esc(q.type)}</span><span class="qnum">QUESTION ${q.no}</span></div>
+    <p class="daytitle">${SETS[dayIdx].week + 1}주차 ${SETS[dayIdx].day}요일 · ${esc(SETS[dayIdx].title)}</p>
+    ${dayData[dayIdx].note ? `<p class="hint">${esc(dayData[dayIdx].note)}</p>` : ""}
+    <div class="qhead"><span class="chip">${esc(q.type)}</span><span class="qnum">QUESTION ${q.no}</span></div>
 
     <div class="step">
       <h3>1. 질문 듣기 · 미국식 발음</h3>
       <div class="row"><button class="btn primary" id="listenBtn" ${speaking || busy() || s.scriptShown ? "disabled" : ""}>${speaking ? "재생 중…" : listenLabel}</button></div>
       <p class="hint">${listenHint}</p>
       ${s.scriptShown ? `<div class="script" lang="en">${esc(q.text)}</div>` : ""}
+      <div class="row"><button class="btn" id="tipBtn">${s.tipShown ? "Cleo's Tip 닫기" : "💡 Cleo's Tip · 답변 구성 보기"}</button></div>
+      ${s.tipShown ? tipBox(q.type) : ""}
     </div>
 
     <div class="step">
@@ -546,7 +682,9 @@ function renderCard(){
       <h3>3. 들어보고 결정하기</h3>
       <audio controls src="${s.url}"></audio>
       ${tBox}
+      ${metricsLine(s.metrics)}
       ${evalBox(s.evalr)}
+      ${s.comment ? `<div class="eval"><div class="evlabel">선생님 코멘트</div><p>${esc(s.comment)}</p></div>` : ""}
       ${s.warn ? `<p class="err">${esc(s.warn)}</p>` : ""}
       <div class="row">
         <button class="btn" id="copyTBtn" ${s.transcript ? "" : "disabled"}>스크립트 복사</button>
@@ -554,12 +692,13 @@ function renderCard(){
       </div>
       <div class="row">
         <button class="btn" id="reBtn" ${s.phase === "uploading" ? "disabled" : ""}>다시 녹음</button>
-        <button class="btn primary" id="okBtn" ${s.phase !== "ready" || s.done ? "disabled" : ""}>${s.done ? "✓ 제출 목록에 담김" : "이 답변으로 제출"}</button>
+        <button class="btn primary" id="okBtn" ${s.phase !== "ready" || s.done ? "disabled" : ""}>${s.done ? "✓ 제출 목록에 담김" : "이 답변 담기"}</button>
       </div>
     </div>` : ""}
   `;
   const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
   on("nativeBtn", startNative);
+  on("tipBtn", () => { state[cur].tipShown = !state[cur].tipShown; render(); });
   on("listenBtn", onListen); on("recBtn", startRec); on("stopBtn", stopRec);
   on("reBtn", reRecord); on("okBtn", confirmAnswer); on("retryBtn", () => upload(cur));
   on("copyTBtn", () => copyText(state[cur].transcript, "스크립트를 복사했어요."));
@@ -570,12 +709,12 @@ function renderSubmit(){
   $("progress").textContent = `제출 준비 ${n} / ${QUESTIONS.length}문항`;
   const btn = $("submitBtn"), link = dayData[dayIdx].link;
   btn.disabled = n === 0 || busy();
-  if (btn.textContent !== "제출 중…") btn.textContent = link ? "다시 제출하기" : (btn.dataset.sure ? `${n}문항만 제출하기` : `${DAYS[dayIdx].day}요일 숙제 제출하고 링크 받기`);
+  if (btn.textContent !== "제출 중…") btn.textContent = link ? "다시 제출하기" : (btn.dataset.sure ? `${n}문항만 제출하기` : `제출하고 레벨·피드백 받기`);
   $("linkBox").textContent = link;
   $("linkArea").hidden = !link;
 }
 
-function render(){ renderDays(); renderTabs(); renderCard(); renderSubmit(); }
+function render(){ renderWeeks(); renderDays(); renderTabs(); renderCard(); renderSubmit(); }
 
 /* ---------- 제출 ---------- */
 async function submitAll(){
@@ -587,16 +726,40 @@ async function submitAll(){
     toast(`아직 ${QUESTIONS.length - qs.length}문항이 남았어요. 그래도 제출하려면 한 번 더 누르세요.`);
     return;
   }
-  const btn = $("submitBtn"), d = dayIdx;
+  const btn = $("submitBtn"), d = dayIdx, D = dayData[d];
   btn.disabled = true; btn.textContent = "제출 중…";
+  toast("문항마다 AI가 채점하고 있어요. 문항당 10~20초 걸려요.");
   try {
-    const j = await api({action:"finalize", sid:dayData[d].sid, name:$("studentName").value.trim(), qs});
-    dayData[d].link = j.link;
-    toast(DAYS[d].day + "요일 제출 완료! 링크를 복사해서 보내주세요.");
+    let j, tries = 0;
+    do {
+      j = await api({action:"finalize", sid:D.sid, name:$("studentName").value.trim(), qs});
+      Object.keys(j.results || {}).forEach(k => { const st = D.state[Number(k) - 1]; if (st){ st.evalr = j.results[k]; if (j.results[k].metrics) st.metrics = j.results[k].metrics; } });
+      Object.keys(j.failed || {}).forEach(k => { const st = D.state[Number(k) - 1]; if (st) st.warn = j.failed[k]; });
+      if (j.pending && j.pending.length) toast(`채점 중… ${j.pending.length}문항 남았어요.`);
+    } while (j.pending && j.pending.length && ++tries < 5);
+    D.link = j.link || "";
+    if (SETS[d].mock){   // 복습 날에 쓸 수 있게 모의고사 레벨 저장
+      const r = {}; D.state.forEach((st, i) => { if (st.evalr && st.evalr.level) r[D.questions[i].no] = st.evalr.level; });
+      try { localStorage.setItem("cleopic_mock_" + SETS[d].mock, JSON.stringify(r)); } catch(_){}
+    }
+    const first = D.state.findIndex(st => st.evalr);
+    if (first !== -1 && d === dayIdx) cur = first;
+    toast(D.link ? "제출 완료! 문항마다 레벨과 피드백을 확인하세요." : "일부 문항을 채점하지 못했어요. 다시 제출을 눌러주세요.");
   } catch(e){
     toast("제출에 실패했어요. 잠시 후 다시 눌러주세요.");
   }
   btn.textContent = "";
+  render();
+}
+
+async function loadComments(){
+  const D = dayData[dayIdx];
+  try {
+    const j = await api({action:"feedback", sid:D.sid, name:$("studentName").value.trim()});
+    let n = 0;
+    D.state.forEach((st, i) => { const c = (j.comments || {})[i + 1]; if (c){ st.comment = c; n++; } });
+    toast(n ? `선생님 코멘트 ${n}개를 불러왔어요.` : "아직 선생님 코멘트가 없어요.");
+  } catch(e){ toast("코멘트를 불러오지 못했어요."); }
   render();
 }
 
@@ -614,14 +777,15 @@ let toastTimer;
 function toast(m){ const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 3000); }
 
 $("submitBtn").onclick = submitAll;
-$("copyLinkBtn").onclick = () => copyText(`[클레오픽 숙제] ${$("studentName").value.trim()} · ${DAYS[dayIdx].day}요일 ${DAYS[dayIdx].title}\n${$("linkBox").textContent}`, "링크를 복사했어요. 카톡에 붙여넣어 보내세요.");
+$("commentBtn").onclick = loadComments;
+$("copyLinkBtn").onclick = () => copyText(`[클레오픽 숙제] ${$("studentName").value.trim()} · ${SETS[dayIdx].week + 1}주차 ${SETS[dayIdx].day}요일 ${SETS[dayIdx].title}\n${$("linkBox").textContent}`, "링크를 복사했어요. 카톡에 붙여넣어 보내세요.");
 $("configWarn").hidden = configured;
 try { $("studentName").value = localStorage.getItem("cleopic_name") || ""; } catch(_){}
 $("studentName").addEventListener("input", e => { try { localStorage.setItem("cleopic_name", e.target.value); } catch(_){} });
 window.addEventListener("beforeunload", e => { if (dayData.some(D => !D.link && D.state.some(s => s.wav))){ e.preventDefault(); e.returnValue = ""; } });
 function hideMain(){
   $("configWarn").hidden = true;
-  [$("days"), document.querySelector(".name"), $("tabs"), $("card"), document.querySelector(".submit")].forEach(el => el.style.display = "none");
+  [$("weeks"), $("days"), document.querySelector(".name"), $("tabs"), $("card"), document.querySelector(".submit")].forEach(el => el.style.display = "none");
 }
 if (expired || notYet){
   hideMain();
@@ -632,8 +796,7 @@ if (expired || notYet){
     : `<h2>아직 열리지 않았어요</h2><p>${kstDay(openAt)}부터 할 수 있어요.</p>`;
   document.querySelector(".wrap").appendChild(box);
 } else {
-  $("subText").textContent = "하루에 한 세트(11·12·13번)씩 녹음해서 제출하세요 · " + lastDayText + "까지";
-  $("tabs").style.setProperty("--cols", 3);
+  $("subText").textContent = "평일 하루 한 세트씩 녹음해서 제출하세요 · " + lastDayText + "까지";
   render();
 }
 </script>
