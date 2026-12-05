@@ -242,21 +242,39 @@ const TIPS = {
   "관련경험": ["비슷한 일이 있었다고 열기 — Actually, something similar happened to me ___.", "언제·어디 → 무슨 문제 → 어떻게 해결 → 결과와 배운 점", "처음부터 끝까지 과거시제로 말하세요."],
   "이슈": ["이슈 정리 — These days, many people are talking about ___.", "내 의견 — In my opinion, ___.", "이유 2개 — First, ___. Second, ___.", "예시나 내 경험 — For example, ___.", "결론 — So I believe ___."]
 };
-const START_DATE = "2026-12-05";  // 이날부터 사용 가능 (1주차 월요일은 12월 7일)
-const VALID_DAYS = 30;            // 시작일 포함 며칠 동안 열리는지 (1월 3일까지)
+/* 주차별 기간: open = 열리는 날, until = 마지막 날(그날 밤 12시까지). 날짜만 바꾸면 돼요.
+   학생에게는 주차별 링크를 보내요 → 주소 끝에 ?week=1 (2, 3, 4)
+   선생님 미리보기 → 주소 끝에 ?preview=1 (기한과 상관없이 모든 주차가 보여요) */
+const WEEK_DATES = [
+  {open:"2026-12-07", until:"2026-12-13"},   // 1주차
+  {open:"2026-12-14", until:"2026-12-20"},   // 2주차
+  {open:"2026-12-21", until:"2026-12-27"},   // 3주차
+  {open:"2026-12-28", until:"2027-01-03"}    // 4주차
+];
 const MAX_REPLAYS = 1;       // 첫 듣기 이후 다시 듣기 횟수 → 질문은 총 2번 들을 수 있음
 const MAX_SECONDS = 180;     // 녹음 최대 3분
 const TARGET_RATE = 16000;   // 저장 음질 (16kHz 모노 WAV)
 const MIN_SECONDS = 30;      // 이보다 짧으면 최대 IM1 (서버와 같은 값)
 /* ====================== */
 
-const openAt = new Date(START_DATE + "T00:00:00+09:00");
-const closeAt = new Date(openAt.getTime() + VALID_DAYS * 86400000);
+const qp = new URLSearchParams(location.search);
+const preview = qp.get("preview") === "1";
+const wkOpen = w => new Date(WEEK_DATES[w].open + "T00:00:00+09:00").getTime();
+const wkClose = w => new Date(WEEK_DATES[w].until + "T00:00:00+09:00").getTime() + 86400000;
+// 링크의 ?week=N 주차만 보여줌. 없으면 지금 열려 있는(또는 다음에 열릴) 주차
+const WEEK = (() => {
+  const n = parseInt(qp.get("week"), 10);
+  if (n >= 1 && n <= WEEKS.length) return n - 1;
+  const w = WEEK_DATES.findIndex((_, i) => Date.now() < wkClose(i));
+  return w === -1 ? WEEKS.length - 1 : w;
+})();
+const openAt = new Date(wkOpen(WEEK));
+const closeAt = new Date(wkClose(WEEK));
 const lastDay = new Date(closeAt.getTime() - 86400000);
 const kstDay = d => { const k = new Date(d.getTime() + 9 * 3600000); return (k.getUTCMonth() + 1) + "월 " + k.getUTCDate() + "일"; };   // 한국 날짜로 표시
 const lastDayText = kstDay(lastDay);
-const expired = Date.now() >= closeAt.getTime();
-const notYet = Date.now() < openAt.getTime();
+const expired = !preview && Date.now() >= closeAt.getTime();
+const notYet = !preview && Date.now() < openAt.getTime();
 const configured = /^https:\/\/script\.google\.com\//.test(API_URL);
 const newSid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()) + Date.now()).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
 
@@ -291,13 +309,8 @@ function buildSet(S){
   };
 }
 const dayData = SETS.map(buildSet);
-const todayIdx = (() => {
-  const now = Date.now(), w = new Date(now + 9 * 3600000).getUTCDay();
-  const week = Math.min(WEEKS.length - 1, Math.max(0, Math.floor((now - openAt.getTime()) / (7 * 86400000))));
-  return week * 5 + (w >= 1 && w <= 5 ? w - 1 : 0);
-})();
-const qp = new URLSearchParams(location.search);
-let dayIdx = qp.get("week") ? Math.min(SETS.length - 1, Math.max(0, ((parseInt(qp.get("week"), 10) || 1) - 1) * 5 + ((parseInt(qp.get("day"), 10) || 1) - 1))) : todayIdx;
+const todayIdx = (() => { const w = new Date(Date.now() + 9 * 3600000).getUTCDay(); return WEEK * 5 + (w >= 1 && w <= 5 ? w - 1 : 0); })();
+let dayIdx = qp.get("day") ? WEEK * 5 + Math.min(4, Math.max(0, (parseInt(qp.get("day"), 10) || 1) - 1)) : todayIdx;
 let sid = dayData[dayIdx].sid, state = dayData[dayIdx].state, QUESTIONS = dayData[dayIdx].questions;
 let cur = 0, speaking = false, recIndex = -1, submitted = false;
 let stream = null, recorder = null, chunks = [], tick = null, startAt = 0, micLost = false;
@@ -580,6 +593,7 @@ function evalBox(e){
 
 function renderWeeks(){
   const nav = $("weeks"); nav.innerHTML = "";
+  if (!preview){ nav.hidden = true; return; }   // 학생은 링크로 받은 주차만
   WEEKS.forEach((W, w) => {
     const b = document.createElement("button");
     b.className = "day"; b.setAttribute("role", "tab");
@@ -792,11 +806,12 @@ if (expired || notYet){
   $("subText").textContent = "";
   const box = document.createElement("section"); box.className = "closed";
   box.innerHTML = expired
-    ? `<h2>사용기한이 끝났어요</h2><p>이 숙제는 ${lastDayText}까지였어요. 선생님께 문의해 주세요.</p>`
-    : `<h2>아직 열리지 않았어요</h2><p>${kstDay(openAt)}부터 할 수 있어요.</p>`;
+    ? `<h2>${WEEK + 1}주차 숙제가 끝났어요</h2><p>이 숙제는 ${lastDayText}까지였어요. 선생님께 받은 새 링크로 열어주세요.</p>`
+    : `<h2>${WEEK + 1}주차는 아직 열리지 않았어요</h2><p>${kstDay(openAt)}부터 할 수 있어요.</p>`;
   document.querySelector(".wrap").appendChild(box);
 } else {
-  $("subText").textContent = "평일 하루 한 세트씩 녹음해서 제출하세요 · " + lastDayText + "까지";
+  $("subText").textContent = preview ? "선생님 미리보기 · 모든 주차가 열려 있어요"
+    : `${WEEKS[WEEK].title} · 평일 하루 한 세트씩 녹음해서 제출하세요 · ${lastDayText}까지`;
   render();
 }
 </script>
