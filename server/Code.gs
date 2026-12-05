@@ -11,7 +11,7 @@
  *  6) 선생님 대시보드(?view=dash&t=선생님키): 학생별 연습 날짜, 연속 연습일, 최근 레벨
  *
  * 처음 한 번
- *  - 스크립트 속성에 GEMINI_API_KEY, TEACHER_KEY(선생님만 아는 영문·숫자 8자 이상) 넣기
+ *  - 스크립트 속성에 GEMINI_API_KEY 넣기 (TEACHER_KEY는 setup이 자동으로 만들어요)
  *  - setup 실행 → 웹 앱으로 "새 버전" 배포
  */
 
@@ -117,7 +117,10 @@ function setup() {
     props.setProperty('SHEET_ID', ss.getId());
   }
   if (!props.getProperty('GEMINI_API_KEY')) Logger.log('⚠ GEMINI_API_KEY가 없어요. 프로젝트 설정 > 스크립트 속성에 추가해 주세요.');
-  if (!/^[A-Za-z0-9]{8,}$/.test(props.getProperty('TEACHER_KEY') || '')) Logger.log('⚠ TEACHER_KEY(영문·숫자 8자 이상)를 스크립트 속성에 추가해 주세요.');
+  if (!/^[A-Za-z0-9]{8,}$/.test(props.getProperty('TEACHER_KEY') || '')) {   // 선생님 키가 없으면 자동으로 만듦 (스크립트 속성에서 바꿀 수 있음)
+    props.setProperty('TEACHER_KEY', Utilities.getUuid().replace(/-/g, '').slice(0, 16));
+    Logger.log('선생님 키를 새로 만들었어요. 아래 대시보드 주소를 저장해 두세요.');
+  }
   ensureHead_();
   Logger.log('준비 완료');
   Logger.log('녹음 폴더: ' + DriveApp.getFolderById(folderId).getUrl());
