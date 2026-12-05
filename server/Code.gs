@@ -306,7 +306,7 @@ function doGet(e) {
 
   const when = Utilities.formatDate(rows[0].updated, 'Asia/Seoul', 'yyyy.MM.dd HH:mm');
   let body = '<header><h1>클레오픽 <small>CleoPIc</small></h1><p class="who">' + esc_(rows[0].name) +
-    ' · ' + rows.length + '문항 · ' + when + (teacher ? ' · <a href="?view=dash&t=' + esc_(p.t) + '">대시보드</a>' : '') + '</p></header>';
+    ' · ' + rows.length + '문항 · ' + when + (teacher ? ' · <a target="_top" href="' + esc_(ScriptApp.getService().getUrl() + '?view=dash&t=' + p.t) + '">대시보드</a>' : '') + '</p></header>';
   rows.forEach(r => {
     const m = r.metrics || metrics_(r.transcript, r.seconds);
     body +=
@@ -374,6 +374,7 @@ function dashboard_(key) {
     (byName[name] = byName[name] || []).push({ day: Utilities.formatDate(d, 'Asia/Seoul', 'yyyy-MM-dd'), time: d.getTime(), sid: v[COL['제출ID']], lv: lv });
   });
   const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  const base = ScriptApp.getService().getUrl();
   const rows = Object.keys(byName).map(name => {
     const list = byName[name].sort((a, b) => b.time - a.time);
     const days = Array.from(new Set(list.map(x => x.day)));
@@ -384,7 +385,7 @@ function dashboard_(key) {
   let body = '<header><h1>클레오픽 <small>대시보드</small></h1><p class="who">학생 ' + rows.length + '명 · ' + today + ' 기준</p></header>' +
     '<section class="q"><table><thead><tr><th>이름</th><th>최근 제출</th><th>연속 연습</th><th>연습한 날</th><th>제출 문항</th><th>최근 레벨 (최신 →)</th></tr></thead><tbody>';
   rows.forEach(r => {
-    body += '<tr><td><a href="?id=' + encodeURIComponent(r.last.sid) + '&t=' + esc_(key) + '">' + esc_(r.name) + '</a></td>' +
+    body += '<tr><td><a target="_top" href="' + esc_(base + '?id=' + encodeURIComponent(r.last.sid) + '&t=' + key) + '">' + esc_(r.name) + '</a></td>' +
       '<td>' + r.last.day + '</td><td>' + r.streak + '일</td><td>' + r.days.length + '일</td><td>' + r.count + '</td>' +
       '<td>' + r.levels.map(l => '<span class="lv">' + esc_(l) + '</span>').join(' ') + '</td></tr>';
   });
