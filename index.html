@@ -138,7 +138,7 @@ audio{width:100%}
 const API_URL = "https://script.google.com/macros/s/AKfycbwKznD-iw20x4tDb2LKAv-cgoJEvTWt1bGat-k70oQodISMQLXJveL4Gcpe_FLt7w4j/exec";   // 예: https://script.google.com/macros/s/AKfy.../exec
 
 /* 4주 커리큘럼: 평일 하루 한 세트. 질문을 바꾸려면 [유형, "영어 질문"]의 영어 질문만 바꾸면 돼요.
-   유형 이름(묘사·루틴·비교·경험·질문하기·문제해결·관련경험·자기소개·이슈)은 AI 채점 기준을 고르는 데 쓰이니 그대로 두세요. */
+   유형 이름(묘사·루틴·비교·경험·일기·경험·질문하기·문제해결·관련경험·자기소개·이슈)은 AI 채점 기준을 고르는 데 쓰이니 그대로 두세요. */
 const WEEKS = [
   {title:"1주차 · 묘사와 루틴", days:[
     {day:"월", title:"집", qs:[
@@ -157,22 +157,22 @@ const WEEKS = [
       ["묘사", "Where do you usually go walking or jogging? Describe the place in detail."],
       ["루틴", "How often and when do you go walking or jogging? Tell me about your routine from start to finish."]]}
   ]},
-  {title:"2주차 · 비교와 경험", days:[
+  {title:"2주차 · 과거·현재 비교와 일기", days:[
     {day:"월", title:"집", qs:[
-      ["비교", "Compare the home you lived in when you were a child with the home you live in now. What has changed?"],
-      ["경험", "Tell me about a problem you had at home, such as something breaking. What happened and how did you solve it?"]]},
-    {day:"화", title:"여행", qs:[
-      ["비교", "How have the ways people travel changed compared to the past? Compare traveling then and now."],
-      ["경험", "Tell me about an unexpected problem you had while traveling. How did you deal with it?"]]},
-    {day:"수", title:"재활용", qs:[
-      ["비교", "How has recycling in your country changed compared to when you were young?"],
-      ["경험", "Tell me about a time you had trouble with recycling or throwing away trash. What happened?"]]},
-    {day:"목", title:"인터넷·기술", qs:[
-      ["비교", "Compare the technology people used 10 years ago with the technology people use today."],
-      ["경험", "Tell me about a time you had a problem with your phone or the internet. How did you fix it?"]]},
-    {day:"금", title:"쇼핑", qs:[
-      ["비교", "Compare shopping online with shopping in stores. How have your shopping habits changed?"],
-      ["경험", "Tell me about a memorable shopping experience. What did you buy and why do you remember it?"]]}
+      ["비교", "Compare the home you lived in when you were young with the home you live in now. What did your old home look like, and how is your home different now?"],
+      ["일기·경험", "Let's practice the past tense. Tell me about last weekend like a diary entry. What did you do on Saturday and Sunday, who were you with, and how did you feel?"]]},
+    {day:"화", title:"음악 감상", qs:[
+      ["비교", "How has the way you listen to music changed over the years? Compare how you listened to music in the past with how you listen to it these days."],
+      ["일기·경험", "Let's practice the past tense. Tell me about yesterday like a diary entry. What did you do from the moment you woke up until you went to bed?"]]},
+    {day:"수", title:"공원", qs:[
+      ["비교", "Think about a park you often go to. Compare what it was like in the past with what it is like now. What has changed, and what has stayed the same?"],
+      ["일기·경험", "Let's practice the past tense. Tell me about a delicious meal you had recently like a diary entry. Where did you eat, who did you eat with, and what did you have?"]]},
+    {day:"목", title:"영화 보기", qs:[
+      ["비교", "How has the way people watch movies changed compared to the past? Compare watching movies in the past with watching movies these days."],
+      ["일기·경험", "Let's practice the past tense. Tell me about someone you met recently like a diary entry. Who did you meet, where did you go, and what did you do together?"]]},
+    {day:"금", title:"재활용", qs:[
+      ["비교", "How has recycling at home changed compared to when you were young? Compare how people recycled in the past with how they recycle these days."],
+      ["일기·경험", "Let's practice the past tense. Tell me about the most memorable moment of this week like a diary entry. What happened, and why do you remember it?"]]}
   ]},
   {title:"3주차 · 롤플레이", days:[
     {day:"월", title:"호텔 예약", qs:[
@@ -237,6 +237,7 @@ const TIPS = {
   "루틴": ["무엇을 하는지 — I usually ___ on ___.", "왜 하는지 — I do this because ___.", "얼마나 자주, 어떤 순서로 — I do it about ___ times a week. First, ___. After that, ___.", "왜 그 방식인지 — The reason I do it this way is ___.", "내 감정 — It really helps me ___. I feel ___ afterwards."],
   "경험": ["언제·어디·누구와 — It happened about ___ years ago, when I was ___.", "무슨 일이 있었는지 (배경 → 사건) — I was ___ when suddenly ___.", "어떻게 했는지 — So I decided to ___.", "결과 — In the end, ___.", "느낀 점·배운 점 — I'll never forget it because ___.", "처음부터 끝까지 과거시제! 말하다 현재시제로 돌아가면 레벨이 내려가요."],
   "비교": ["한 문장 결론 — ___ has changed a lot over the years.", "예전에는 (과거시제) — When I was young, people used to ___.", "요즘은 (현재시제) — These days, most people ___.", "바뀐 이유 — I think this is because ___.", "내 생각 — Personally, I think it's a good/bad change because ___."],
+  "일기·경험": ["날짜·날씨로 시작 — Last Saturday was cold but sunny.", "시간 순서대로 한 일 — In the morning, I ___. After lunch, I ___. In the evening, I ___.", "누구와·어디서 — I went to ___ with ___.", "그때 기분과 이유 — I felt ___ because ___.", "마무리 — All in all, it was a ___ day.", "처음부터 끝까지 과거시제! went, ate, met, saw, had 같은 불규칙 동사를 특히 조심하세요."],
   "질문하기": ["인사와 상황 설명 — Hi, I'm calling because I'm interested in ___.", "서로 다른 질문 3~4개 (가격·시간·장소·방법) — How much ___? / What time ___? / Is it possible to ___? / Do I need to ___?", "마무리 — Thank you so much. I'll see you then."],
   "문제해결": ["누구에게 연락했는지 — Hi, this is ___. I'm calling about ___.", "문제 설명 — I'm afraid there's a problem. ___.", "대안 2~3개 — Could you ___? If that's not possible, would it be okay to ___? Or maybe ___.", "정중한 마무리 — Please let me know what works best. Thank you for understanding."],
   "관련경험": ["비슷한 일이 있었다고 열기 — Actually, something similar happened to me ___.", "언제·어디 → 무슨 문제 → 어떻게 해결 → 결과와 배운 점", "처음부터 끝까지 과거시제로 말하세요."],
